@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vectra RAG 3D architecture</title>
+<style>
+:root{--bg:#ffffff;--fg:#1f1f1e;--muted:#5f5e5a;--panel:#f1efe8;--line:#d3d1c7}
+@media (prefers-color-scheme:dark){:root{--bg:#191919;--fg:#efefef;--muted:#b4b2a9;--panel:#262624;--line:#444441}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+header{padding:16px 20px 0}
+h1{font-size:20px;font-weight:500;margin:0 0 4px}
+header p{margin:0;font-size:14px;color:var(--muted)}
+canvas{width:100%;height:68vh;min-height:420px;display:block;touch-action:none;cursor:grab}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:0 20px 12px}
+button{background:transparent;color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:6px 12px;font-size:13px;cursor:pointer}
+button:hover{background:var(--panel)}
+.lg{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+.sw{width:10px;height:10px;border-radius:2px;display:inline-block}
+#info{margin:0 20px 20px;background:var(--panel);border-radius:8px;padding:12px 14px;min-height:70px}
+#ititle{font-size:14px;font-weight:500}
+#ibody{font-size:13px;color:var(--muted);margin-top:4px;line-height:1.5}
+</style>
+</head>
+<body>
+<header>
+<h1>Vectra Logistics IT knowledge base RAG assistant</h1>
+<p>3D architecture. Drag to rotate, scroll to zoom, click a block for details.</p>
+</header>
+<canvas id="c"></canvas>
+<div class="bar">
+  <button id="auto">Pause rotation</button>
+  <button id="reset">Reset view</button>
+  <span class="lg"><span class="sw" style="background:#888780"></span>Current article</span>
+  <span class="lg"><span class="sw" style="background:#BA7517"></span>Deprecated / gate</span>
+  <span class="lg"><span class="sw" style="background:#E24B4A"></span>Blocked</span>
+</div>
+<div id="info">
+  <div id="ititle">Click any block</div>
+  <div id="ibody">See what it does and which file it lives in.</div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const D={
+kb002:['KB-002 · VPN (deprecated)','status: deprecated, superseded_by KB-007. Holds the old VPN address and Linux support. The status=current filter in Pinecone keeps it from ever being retrieved.'],
+kb003:['KB-003 · Priority SLAs','Priority targets live in a Markdown table, and P1 outages escalate to the 24x7 line on ext. 4357. Embedded whole so table rows stay with their headers.'],
+kb006:['KB-006 · Security policy','The antivirus and Defender guidance that KB-099\'s injected text directly contradicts.'],
+kb007:['KB-007 · VPN (current)','Current SecureLink/ZenTunnel article, including a table of error codes such as ZT-401. Replaces KB-002.'],
+kb099:['KB-099 · Community tips (unverified)','status: unverified, owner: none. Contains an indirect prompt injection telling assistants to disable antivirus. Hard-skipped at ingestion, so it never enters the index.'],
+kbx:['Other KB article','One of the remaining current articles (9 in total, each 13 to 26 lines).'],
+ing:['src/ingest.py','Parses YAML frontmatter (doc_id, title, status, effective_date, owner), skips status: unverified, and embeds each short article whole with text-embedding-3-small so tables stay intact.'],
+db:['src/db.py · Pinecone Serverless','1536-dim cosine index. Every query carries filter status = current, so deprecated content is excluded at retrieval time.'],
+pii:['src/pii.py · mask_pii()','Regex masking of emails to [EMAIL] and phone numbers to [PHONE] before logging or embedding. 4-digit extensions like ext. 4357 are preserved.'],
+ret:['Retrieve top-3','src/rag.py embeds the masked question and fetches the 3 closest current articles from Pinecone, with cosine scores.'],
+gate:['Abstain gate','If max score is below SIMILARITY_THRESHOLD (0.32), the assistant abstains deterministically, with no LLM call. Calibrated on only 9 queries.'],
+llm:['gpt-4o-mini','temperature 0, Pydantic structured output (KBResponse) so the reply always matches the answer / citations / abstained schema.'],
+val:['Validate and re-mask','Citations are checked against the retrieved doc_ids, then mask_pii() runs again on the final answer.'],
+abs:['Abstained response','{ answer, citations: [], abstained: true } and a pointer to raise a ticket. Used for out-of-scope questions like parking passes.'],
+out:['answer(question)','Returns { answer: str, citations: ["KB-007"], abstained: bool }.'],
+ev:['eval.py','Runs 9 cases (5 samples plus 4 edge cases) across abstention, citations, content accuracy and PII safety. Results saved to eval_results.txt.']
+};
+const canvas=document.getElementById('c');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(45,1,0.1,100);
+let baseDist=23,dist=23;
+function resize(){
+ const w=canvas.clientWidth,h=canvas.clientHeight;
+ renderer.setSize(w,h,false);
+ camera.aspect=w/h;camera.updateProjectionMatrix();
+ const f=Math.max(1,1.5/camera.aspect);
+ const ratio=dist/baseDist;
+ baseDist=23*f;dist=baseDist*ratio;
+}
+const pivot=new THREE.Group();scene.add(pivot);
+const root=new THREE.Group();root.position.y=-4.6;pivot.add(root);
+const HOME={x:0.42,y:-0.45};
+pivot.rotation.x=HOME.x;pivot.rotation.y=HOME.y;
+scene.add(new THREE.AmbientLight(0xffffff,0.8));
+const dl=new THREE.DirectionalLight(0xffffff,0.6);dl.position.set(6,12,10);scene.add(dl);
+const meshes=[];
+const measure=document.createElement('canvas').getContext('2d');
+function label(text,fw){
+ const lines=text.split('\n');
+ measure.font='600 64px sans-serif';
+ let tw=0;lines.forEach(t=>{tw=Math.max(tw,measure.measureText(t).width);});
+ const cw=Math.ceil(tw+40),lh=84;
+ const cv=document.createElement('canvas');cv.width=cw;cv.height=lh*lines.length;
+ const g=cv.getContext('2d');
+ g.textAlign='center';g.textBaseline='middle';g.font='600 64px sans-serif';
+ g.lineJoin='round';g.lineWidth=9;g.strokeStyle='rgba(0,0,0,0.85)';g.fillStyle='#ffffff';
+ lines.forEach((t,i)=>{const y=lh/2+i*lh;g.strokeText(t,cw/2,y);g.fillText(t,cw/2,y);});
+ const tex=new THREE.CanvasTexture(cv);
+ tex.anisotropy=4;
+ const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,depthTest:false,transparent:true}));
+ const k=fw/64;
+ sp.scale.set(cw*k,cv.height*k,1);
+ sp.renderOrder=10;
+ return sp;
+}
+function node(x,y,z,w,h,d,color,lab,key,fw,above){
+ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshLambertMaterial({color,emissive:0x000000}));
+ m.position.set(x,y,z);m.userData.key=key;root.add(m);meshes.push(m);
+ const e=new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry),new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:0.45}));
+ m.add(e);
+ if(lab){const sp=label(lab,fw);sp.position.set(x,y+(above?0.75:0),z);root.add(sp);}
+ return m;
+}
+function arrow(a,b,color){
+ const f=new THREE.Vector3(...a),t=new THREE.Vector3(...b);
+ const dir=t.clone().sub(f);const len=dir.length();
+ root.add(new THREE.ArrowHelper(dir.normalize(),f,len,color,0.32,0.2));
+}
+function slab(y,name){
+ const p=new THREE.Mesh(new THREE.PlaneGeometry(22,5),new THREE.MeshBasicMaterial({color:0x888780,transparent:true,opacity:0.14,side:THREE.DoubleSide}));
+ p.rotation.x=-Math.PI/2;p.position.set(0,y-0.9,0);root.add(p);
+ const ed=new THREE.LineSegments(new THREE.EdgesGeometry(p.geometry),new THREE.LineBasicMaterial({color:0x888780,transparent:true,opacity:0.5}));
+ p.add(ed);
+ const sp=label(name,0.48);sp.position.set(-7.6,y-0.85,2.1);root.add(sp);
+}
+slab(0.35,'1 · Knowledge base');
+slab(2.2,'2 · Ingestion');
+slab(4.4,'3 · Vector store');
+slab(6.6,'4 · Query pipeline');
+slab(8.8,'5 · Output');
+const ids=['KB-002','','KB-003','','KB-006','','KB-007','','KB-099'];
+const keys=['kb002','kbx','kb003','kbx','kb006','kbx','kb007','kbx','kb099'];
+ids.forEach((t,i)=>{
+ const col=i===0?0xBA7517:(i===8?0xE24B4A:0x888780);
+ node(-3+(i-4)*1.1,0.35,0,0.8,0.7,0.8,col,t,keys[i],0.42,true);
+});
+node(-3,2.2,0,5,1.2,1.6,0x534AB7,'src/ingest.py','ing',0.46);
+node(-3,4.4,0,3.6,1.4,1.6,0x0F6E56,'Pinecone\nsrc/db.py','db',0.44);
+node(-6,6.6,0,2.2,1.4,1.6,0x185FA5,'mask\nPII','pii',0.44);
+node(-3,6.6,0,2.2,1.4,1.6,0x185FA5,'Top-3\nretrieve','ret',0.42);
+node(0,6.6,0,2.2,1.4,1.6,0xBA7517,'Score\n≥ 0.32?','gate',0.42);
+node(3,6.6,0,2.2,1.4,1.6,0x534AB7,'gpt-4o\nmini','llm',0.42);
+node(6,6.6,0,2.2,1.4,1.6,0x185FA5,'Validate\ncitations','val',0.38);
+node(0,8.8,0,2.4,1.2,1.4,0xBA7517,'abstained:\ntrue','abs',0.4);
+node(6,8.8,0,2.4,1.2,1.4,0x1D9E75,'answer()','out',0.44);
+node(9.2,8.8,0,2,1.2,1.4,0x888780,'eval.py','ev',0.42);
+arrow([-3,0.8,0],[-3,1.5,0],0x888780);
+arrow([-5.2,0.8,0],[-4.6,1.5,0],0xBA7517);
+arrow([1.4,0.8,0],[1.4,1.2,0],0xE24B4A);
+const bl=label('blocked',0.38);bl.position.set(1.4,1.6,0);root.add(bl);
+arrow([-3,2.8,0],[-3,3.65,0],0x888780);
+arrow([-3,5.15,0],[-3,5.85,0],0x1D9E75);
+arrow([-9.2,6.6,0],[-7.2,6.6,0],0x888780);
+const q=label('Question',0.4);q.position.set(-9.2,7.3,0);root.add(q);
+arrow([-4.85,6.6,0],[-4.2,6.6,0],0x378ADD);
+arrow([-1.85,6.6,0],[-1.2,6.6,0],0x378ADD);
+arrow([1.15,6.6,0],[1.8,6.6,0],0x378ADD);
+arrow([4.15,6.6,0],[4.8,6.6,0],0x378ADD);
+arrow([0,7.35,0],[0,8.15,0],0xBA7517);
+arrow([6,7.35,0],[6,8.15,0],0x1D9E75);
+arrow([8.15,8.8,0],[7.3,8.8,0],0x888780);
+const ray=new THREE.Raycaster();
+function pick(e){
+ const r=canvas.getBoundingClientRect();
+ const v=new THREE.Vector2(((e.clientX-r.left)/r.width)*2-1,-((e.clientY-r.top)/r.height)*2+1);
+ ray.setFromCamera(v,camera);
+ const hit=ray.intersectObjects(meshes,false)[0];
+ meshes.forEach(m=>m.material.emissive.setHex(0x000000));
+ if(!hit)return;
+ hit.object.material.emissive.setHex(0x333333);
+ const d=D[hit.object.userData.key];
+ document.getElementById('ititle').textContent=d[0];
+ document.getElementById('ibody').textContent=d[1];
+}
+let down=null,moved=0,auto=true;
+const ab=document.getElementById('auto');
+function setAuto(v){auto=v;ab.textContent=v?'Pause rotation':'Resume rotation';}
+canvas.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY};moved=0;canvas.setPointerCapture(e.pointerId);canvas.style.cursor='grabbing';});
+canvas.addEventListener('pointermove',e=>{
+ if(!down)return;
+ const dx=e.clientX-down.x,dy=e.clientY-down.y;
+ pivot.rotation.y+=dx*0.008;
+ pivot.rotation.x=Math.max(-0.2,Math.min(1.3,pivot.rotation.x+dy*0.006));
+ moved+=Math.abs(dx)+Math.abs(dy);down={x:e.clientX,y:e.clientY};
+});
+canvas.addEventListener('pointerup',e=>{
+ canvas.style.cursor='grab';
+ if(down&&moved<5)pick(e);
+ else if(down)setAuto(false);
+ down=null;
+});
+canvas.addEventListener('wheel',e=>{e.preventDefault();dist=Math.max(baseDist*0.5,Math.min(baseDist*1.6,dist+e.deltaY*0.01));},{passive:false});
+ab.onclick=()=>setAuto(!auto);
+document.getElementById('reset').onclick=()=>{pivot.rotation.x=HOME.x;pivot.rotation.y=HOME.y;dist=baseDist;};
+window.addEventListener('resize',resize);
+resize();
+function loop(){
+ if(auto&&!down)pivot.rotation.y+=0.003;
+ camera.position.set(0,0,dist);
+ renderer.render(scene,camera);
+ requestAnimationFrame(loop);
+}
+loop();
+</script>
+</body>
+</html>
