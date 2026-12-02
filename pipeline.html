@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vectra RAG pipeline</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:"Segoe UI",system-ui,-apple-system,Arial,sans-serif;background:linear-gradient(180deg,#fff,#e6f0ff);color:#101a6b;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;overflow:hidden}
+h1{font-size:clamp(24px,4vw,40px);font-weight:900;text-align:center}
+p.s{color:#4a5a99;font-weight:600;font-size:clamp(12px,1.6vw,15px);margin:4px 0 22px;text-align:center}
+.row{display:flex;align-items:flex-end;gap:12px;width:100%;max-width:1000px;height:min(52vh,340px)}
+.b{flex:1;border-radius:14px;color:#fff;text-align:center;padding:14px 8px;display:flex;flex-direction:column;justify-content:flex-start;align-items:center;gap:8px;box-shadow:0 12px 24px var(--sh),inset 0 -5px 0 rgba(255,255,255,.3);background:linear-gradient(165deg,var(--b),var(--a))}
+.b:nth-child(1){height:52%}.b:nth-child(2){height:64%}.b:nth-child(3){height:76%}.b:nth-child(4){height:88%}.b:nth-child(5){height:100%}
+.n{background:#fff;color:#101a6b;font-weight:800;font-size:13px;padding:3px 14px;border-radius:999px}
+.b h2{font-size:clamp(14px,1.9vw,20px);font-weight:900;line-height:1.15;text-shadow:0 2px 3px rgba(0,0,0,.25)}
+.b span{font-size:clamp(11px,1.3vw,13px);font-weight:600;opacity:.95}
+.c1{--a:#4a50d6;--b:#23288a;--sh:rgba(35,40,138,.35)}
+.c2{--a:#3fc1f5;--b:#0a84c6;--sh:rgba(10,132,198,.35)}
+.c3{--a:#94e32c;--b:#4aa90a;--sh:rgba(74,169,10,.35)}
+.c4{--a:#4fa6ff;--b:#1558c8;--sh:rgba(21,88,200,.35)}
+.c5{--a:#a98bff;--b:#6a2fd6;--sh:rgba(106,47,214,.35)}
+.arr{color:#4aa90a;font-weight:800;font-size:clamp(12px,1.6vw,15px);margin-top:18px;text-align:center}
+@media (max-width:640px){.row{height:auto;flex-direction:column;align-items:stretch}.b{height:auto!important}body{overflow:auto}}
+</style>
+</head>
+<body>
+<h1>RAG Assistant Pipeline</h1>
+<p class="s">Vectra Logistics IT Service Desk</p>
+<div class="row">
+ <div class="b c1"><div class="n">Step 1</div><h2>Knowledge base</h2><span>9 articles, bad ones blocked</span></div>
+ <div class="b c2"><div class="n">Step 2</div><h2>Ingest + embed</h2><span>Whole articles, no splitting</span></div>
+ <div class="b c3"><div class="n">Step 3</div><h2>Pinecone</h2><span>Only status = current</span></div>
+ <div class="b c4"><div class="n">Step 4</div><h2>Mask, retrieve, gate</h2><span>Hide PII, abstain if unsure</span></div>
+ <div class="b c5"><div class="n">Step 5</div><h2>Answer</h2><span>gpt-4o-mini + citations</span></div>
+</div>
+<div class="arr">Question in &rarr; safe, cited answer out</div>
+</body>
+</html>

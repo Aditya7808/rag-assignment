@@ -2,7 +2,7 @@
 
 [![3D Architecture Visualization](https://img.shields.io/badge/3D_Architecture-Launch_Interactive_3D_View-534AB7?style=for-the-badge&logo=threedotjs&logoColor=white)](https://aditya7808.github.io/rag-assignment/architecture.html)
 
-> **Interactive 3D Architecture:** [**Launch Live 3D View**](https://aditya7808.github.io/rag-assignment/architecture.html) (or open [`architecture.html`](./architecture.html) locally) to explore the full 5-layer RAG pipeline in 3D — drag to rotate, scroll to zoom, click any node to inspect its role and source file.
+> **Interactive Visuals:** [**Launch Live 3D View**](https://aditya7808.github.io/rag-assignment/architecture.html) · [**5-Step Pipeline View**](https://aditya7808.github.io/rag-assignment/pipeline.html) (or open [`architecture.html`](./architecture.html) / [`pipeline.html`](./pipeline.html) locally) to explore the full RAG pipeline — drag to rotate, scroll to zoom, click any node to inspect its role and source file.
 
 ![Vectra Logistics RAG Architecture](./docs/architecture.png)
 
