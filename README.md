@@ -4,6 +4,8 @@
 
 > **Interactive 3D Architecture:** Open [`architecture.html`](./architecture.html) in any browser to explore the full 5-layer RAG pipeline in 3D (drag to rotate, scroll to zoom, click any node to inspect its role and source file).
 
+![Vectra Logistics RAG Architecture](./docs/architecture.png)
+
 I built a production-minded RAG assistant for Vectra Logistics' IT Service Desk (~400 tickets/day, 3,000 staff). It exposes `answer(question)` returning:
 
 ```json
