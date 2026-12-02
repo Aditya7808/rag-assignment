@@ -1,8 +1,8 @@
 # Vectra Logistics — IT Knowledge Base RAG Assistant
 
-[![3D Architecture Visualization](https://img.shields.io/badge/3D_Architecture-Launch_Interactive_3D_View-534AB7?style=for-the-badge&logo=threedotjs&logoColor=white)](https://htmlpreview.github.io/?https://github.com/Aditya7808/rag-assignment/blob/main/architecture.html)
+[![3D Architecture Visualization](https://img.shields.io/badge/3D_Architecture-Launch_Interactive_3D_View-534AB7?style=for-the-badge&logo=threedotjs&logoColor=white)](https://aditya7808.github.io/rag-assignment/architecture.html)
 
-> **Interactive 3D Architecture:** [**Launch Live 3D View**](https://htmlpreview.github.io/?https://github.com/Aditya7808/rag-assignment/blob/main/architecture.html) (or open [`architecture.html`](./architecture.html) locally) to explore the full 5-layer RAG pipeline in 3D — drag to rotate, scroll to zoom, click any node to inspect its role and source file.
+> **Interactive 3D Architecture:** [**Launch Live 3D View**](https://aditya7808.github.io/rag-assignment/architecture.html) (or open [`architecture.html`](./architecture.html) locally) to explore the full 5-layer RAG pipeline in 3D — drag to rotate, scroll to zoom, click any node to inspect its role and source file.
 
 ![Vectra Logistics RAG Architecture](./docs/architecture.png)
 
